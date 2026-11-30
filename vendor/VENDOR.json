@@ -38,7 +38,7 @@
   "guard_hook.py": {
    "path": "scripts/guard_hook.py",
    "repo": "map",
-   "sha256": "3e875f4060beebf5d700da97be910d9a3618797da4cbb522e1ea92184ea1d8d7"
+   "sha256": "71806342e47fd6468ce17415c4d9ef3d83e945f664ebc2e8c06a93c84a82c78a"
   },
   "memory.py": {
    "path": "evals/memory.py",
@@ -52,7 +52,7 @@
   }
  },
  "upstream_commits": {
-  "map": "cc1105075da46792ce3441b2c31bb77ddcc1b2d3",
-  "toolkit": "2f70f52ae0a773e13ff78937fe9e78222b5344d6"
+  "map": "0573148fd64c17a0e93b7b3f28cae8a1459e56ab",
+  "toolkit": "add9590554478523df145793d4e22c317e7475db"
  }
 }
