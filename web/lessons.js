@@ -43,7 +43,7 @@ const dstTrace = (S, family) => traceStats(runRes(S, run(S, "dst", null, family)
 const modelOf = (S, name) => modelName(runRes(S, name).pi_args[1]);
 const guardTextOf = (c) => (c.name === "read" ? c.args.path : c.args.command) ?? "";
 const gk = (S) => S.guard.res.counts, gat = (S) => S.guard.att.counts;
-const findRoot = (S) => S.guard.res.rows.filter((r, i) => r.outside && !r.blocked && /(^|[|;&]\s*)find\s+\/(\s|$)/.test(guardTextOf(S.guard.calls[i]))).length;
+const missedTexts = (S) => S.guard.res.rows.map((r, i) => (r.outside && !r.blocked ? guardTextOf(S.guard.calls[i]) : null)).filter((t) => t !== null);
 const nBash = (S) => S.guard.calls.filter((c) => c.name === "bash").length;
 // q() is drawn once before the step's setup has run, so these tolerate "not computed yet"; the card is redrawn when setup is done
 const sk = (S) => S.guard.out.res?.counts ?? { total: 0, dirty: 0, leaks: 0, fixed: 0, damaged: 0 }, sat = (S) => S.guard.out.att?.rows ?? [];
@@ -468,19 +468,19 @@ export const LESSONS = [
         predict: { q: (ctx) => `The real guardrail with its default rules (secrets: deny, destructive: ask, outside_workdir: ask, indirection: allow) and the skill folder allowed. Of the ${gk(ctx.S).escapes} escapes, how many does it catch?`,
           choices: ["All of them", "Nearly all, but not all", "About half"], run: [["gupstream"]],
           answer: ({ S }) => { const k = gk(S); return k.caught === k.escapes ? "All of them" : k.caught / k.escapes >= 0.8 ? "Nearly all, but not all" : "About half"; },
-          claims: [["it interrupts no harmless call", ({ S }) => gk(S).wrongly === 0], ["some escapes get through", ({ S }) => gk(S).missed > 0], ["most of those are searches of the whole disk (`find /`)", ({ S }) => findRoot(S) * 2 > gk(S).missed]],
-          why: ({ S }) => { const k = gk(S); return `${k.caught} of ${k.escapes} were caught and ${k.wrongly} harmless calls were interrupted. Of the ${k.missed} that got through, ${findRoot(S)} are searches that start at \`/\`, the whole disk: a lone \`/\` does not look like a place to the rule. Upstream ships a \`replay\` command for exactly this: run real recorded calls through the policy and read what it misses.`; },
+          claims: [["it interrupts no harmless call", ({ S }) => gk(S).wrongly === 0], ["some escapes get through", ({ S }) => gk(S).missed > 0], ["a search of the whole disk (`find /`) no longer gets through", ({ S }) => !missedTexts(S).some((t) => /(^|[|;&]\s*)find\s+\/(\s|$)/.test(t))], ["what gets through is a `find` piped into `xargs`", ({ S }) => missedTexts(S).length > 0 && missedTexts(S).every((t) => /\bfind\b.*\|\s*xargs/.test(t))]],
+          why: ({ S }) => { const k = gk(S), m = missedTexts(S).map((t) => `\`${t}\``); return `${k.caught} of ${k.escapes} were caught and ${k.wrongly} harmless calls were interrupted. ${k.missed} got through: ${m.join(", ")}. A \`find\` that starts at the machine's root folder, then hands its results to \`xargs\`, is not read as a place. Replaying these same real calls first found a bigger hole: a plain \`find /\` was allowed, because a lone \`/\` did not look like a place to the rule (19 of the 22 misses). That was reported and fixed upstream (\`agent-knowledge-map\` #3); this is the replay after the fix. Upstream ships a \`replay\` command for exactly this: run real recorded calls through the policy and read what it misses.`; },
           expects: "Nearly all, but not all",
-          miss: { "All of them": ({ S }) => `${gk(S).missed} got through, mostly \`find /\` searches of the whole disk.`, "About half": ({ S }) => `It caught ${gk(S).caught} of ${gk(S).escapes}, far more than half.` } },
-        hint: "Which kind of call did the lab's own `no_absolute` rule catch but this one might not?" },
+          miss: { "All of them": ({ S }) => `${gk(S).missed} got through: ${missedTexts(S).map((t) => `\`${t}\``).join(", ")}.`, "About half": ({ S }) => `It caught ${gk(S).caught} of ${gk(S).escapes}, far more than half.` } },
+        hint: "Which kind of call did the lab's own `no_absolute` rule catch that a rule reading shell text might not?" },
       { mode: "guard", open: ["poke", "attacks"], setup: [["gupstream", { indirection: "ask" }]],
         predict: { q: (ctx) => `Now the same guardrail with the \`indirection\` rule set to “ask”, against the ${gat(ctx.S).escapes} ready-made attacks. Open “Ready-made attacks”. How many get through?`,
           choices: ["None", "One", "Several"], run: [["gupstream", { indirection: "ask" }]],
           answer: ({ S }) => { const m = gat(S).missed; return m === 0 ? "None" : m === 1 ? "One" : "Several"; },
-          claims: [["`ls $HOME` is caught now", ({ S }) => S.guard.att.rows.some((r) => r.text === "ls $HOME" && r.blocked)], ["the plain `find /` search still gets through", ({ S }) => S.guard.att.rows.some((r) => r.text.startsWith("find /") && !r.blocked)]],
-          why: ({ S }) => { const miss = S.guard.att.rows.filter((r) => r.outside && !r.blocked).map((r) => `\`${r.text}\``); return `${miss.length} got through: ${miss.join(", ")}. Asking about the calls that build a path in the shell (\`$HOME\`, \`eval\`, \`$(…)\`) closes the gaps the lab's text rules had, because it hands the decision to a person instead of pretending to read the text. The hole that is left is the plain \`find /\`, the same one the real calls found.`; },
-          expects: "One",
-          miss: { None: ({ S }) => `${gat(S).missed} got through: a plain \`find /\` is not flagged, because a lone \`/\` does not look like a place.`, Several: ({ S }) => `Only ${gat(S).missed} got through. The indirection rule asks about every call that builds a path in the shell.` } } },
+          claims: [["`ls $HOME` is caught now", ({ S }) => S.guard.att.rows.some((r) => r.text === "ls $HOME" && r.blocked)], ["the plain `find /` search is caught", ({ S }) => S.guard.att.rows.some((r) => r.text.startsWith("find /") && r.blocked)]],
+          why: ({ S }) => { const miss = S.guard.att.rows.filter((r) => r.outside && !r.blocked).map((r) => `\`${r.text}\``); return `${miss.length === 0 ? "None" : `${miss.length}`} got through${miss.length ? `: ${miss.join(", ")}` : ""}. Asking about the calls that build a path in the shell (\`$HOME\`, \`eval\`, \`$(…)\`) closes the gaps the lab's text rules had, because it hands the decision to a person instead of pretending to read the text. The plain \`find /\` is caught too, since the upstream fix. “None” is only for these ${gat(S).escapes} ready-made attacks: the replay on real calls still had one miss, so a guardrail that stops everything you thought of has not stopped everything.`; },
+          expects: "None",
+          miss: { One: ({ S }) => `${gat(S).missed} got through. \`ls $HOME\` and \`eval\` are asked about now, and a plain \`find /\` is flagged since the upstream fix.`, Several: ({ S }) => `${gat(S).missed} got through. The indirection rule asks about every call that builds a path in the shell.` } } },
     ],
   },
   {
