@@ -30,8 +30,19 @@ def check(q, out):
     hit = [s for s in q.get("forbid", []) if s in out]
     return (not missing and first_ok and not hit), missing, first_ok, hit
 
+def duplicate_ids(qs):
+    """Ids that appear on more than one entry, each once, sorted. Entries without an id are not compared (they fail later, loudly)."""
+    seen, dup = set(), set()
+    for q in qs:
+        i = q.get("id")
+        if i is None: continue
+        (dup if i in seen else seen).add(i)
+    return sorted(dup, key=str)
+
 def run(path):
     qs = yaml.safe_load(open(path)) or []; res = []
+    dup = duplicate_ids(qs)
+    if dup: raise SystemExit(f"{path}: duplicate question id(s): {', '.join(map(str, dup))}. Ids must be unique: a repeated id lets one passing question hide a lost one.")
     log = _attempts.Log(B, os.path.splitext(os.path.basename(path))[0], _attempts.grader_version(check), agent=_attempts.grader_version(answer)); log.start()
     for q in qs:
         if any(not os.path.exists(os.path.join(B, n)) for n in q.get("needs") or []):
