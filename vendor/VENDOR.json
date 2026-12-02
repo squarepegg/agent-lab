@@ -28,7 +28,7 @@
   "eval_run.py": {
    "path": "scripts/eval_run.py",
    "repo": "map",
-   "sha256": "d320fa221e7dbf398415e4df877de44cd6923d0a361729fbd911b7447599304d"
+   "sha256": "1a17a9bdb71b8559fd57aac77c55d9a07f53df0eca10fa35e2a0563965c9416f"
   },
   "gate.py": {
    "path": "evals/gate.py",
@@ -52,7 +52,7 @@
   }
  },
  "upstream_commits": {
-  "map": "0573148fd64c17a0e93b7b3f28cae8a1459e56ab",
-  "toolkit": "add9590554478523df145793d4e22c317e7475db"
+  "map": "8b47992c7a2e2e7a99d8c4e954cbab1aff984c81",
+  "toolkit": "e94955ceacaa90f4cff167a4f7937c1d112bd1b3"
  }
 }

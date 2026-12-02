@@ -1,7 +1,7 @@
 {
  "meta": {
   "pyodide": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/",
-  "vendor_sha256": "b20d780a26561600e39523d331e4b105f5d8aabb70ff9ee292f4b6104a5d3c1d"
+  "vendor_sha256": "71fe969792f1594d3236124a8b8b5b51dad6ed8784ec6ef7210ac9a63779569e"
  },
  "calls": {
   "explore:5isa6qnvfp": [
